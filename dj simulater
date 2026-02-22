@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ultra Festival Stage</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/addons/p5.sound.min.js"></script>
+<style>
+body { margin:0; overflow:hidden; background:black; }
+</style>
+</head>
+<body>
+<script>
+
+let gameStarted=false;
+let fading=false;
+let fadeAlpha=255;
+
+/* ================= HOME SCREEN ================= */
+
+function drawHomeScreen(){
+  background(0);
+
+  // Rainbow LED background
+  let size=40;
+  for(let x=0;x<width;x+=size){
+    for(let y=0;y<height;y+=size){
+      let r=150+105*sin((x+frameCount*3)*0.02);
+      let g=150+105*sin((y+frameCount*3)*0.02);
+      let b=150+105*sin((x+y+frameCount*3)*0.02);
+      fill(r,g,b);
+      rect(x,y,size,size);
+    }
+  }
+
+  textAlign(CENTER,CENTER);
+
+  // Title
+  textSize(90);
+  fill(255);
+  text("DJ SIMULATER",width/2,height/2-60);
+
+  // Animated Glow
+  let glow=abs(sin(frameCount*0.08))*255;
+  let hovering = mouseX>width/2-120 && mouseX<width/2+120 &&
+                 mouseY>height/2+40 && mouseY<height/2+120;
+
+  let buttonBrightness = hovering ? glow : glow*0.6;
+
+  fill(buttonBrightness, buttonBrightness, 255);
+  rect(width/2-120,height/2+40,240,80,20);
+
+  fill(0);
+  textSize(40);
+  text("PLAY",width/2,height/2+80);
+}
+
+function mousePressed(){
+  if(!gameStarted && !fading){
+    if(mouseX>width/2-120 && mouseX<width/2+120 &&
+       mouseY>height/2+40 && mouseY<height/2+120){
+        fading=true;
+    }
+  }
+}
+
+/* ================= ORIGINAL VARIABLES ================= */
+
+let lasersActive=false;
+let strobeActive=false;
+let dropTimer=0;
+let co2Active=false;
+let djHandsUp=false;
+let skyMode=0;
+
+let laserColor, ledColor;
+let laserSpeedSlider;
+
+let mic, amplitude;
+let skyTime=0;
+let fogOffset=0;
+
+let djX=700;
+let djY=540;
+
+/* ================= SETUP ================= */
+
+function setup(){
+  createCanvas(1400,900);
+  userStartAudio();
+
+  mic=new p5.AudioIn();
+  mic.start();
+
+  amplitude=new p5.Amplitude();
+  amplitude.setInput(mic);
+
+  laserColor=createColorPicker('#00ffcc');
+  laserColor.position(20,720);
+
+  ledColor=createColorPicker('#aa0000');
+  ledColor.position(20,770);
+
+  laserSpeedSlider=createSlider(0.01,0.2,0.05,0.01);
+  laserSpeedSlider.position(20,820);
+}
+
+/* ================= DRAW ================= */
+
+function draw(){
+
+  if(!gameStarted){
+    drawHomeScreen();
+
+    if(fading){
+      fill(0,fadeAlpha);
+      rect(0,0,width,height);
+      fadeAlpha-=8;
+      if(fadeAlpha<=0){
+        gameStarted=true;
+      }
+    }
+
+    return;
+  }
+
+  let micLevel=amplitude.getLevel()*12;
+  let shakeAmount=(dropTimer>0)?5:0;
+
+  push();
+  translate(random(-shakeAmount,shakeAmount),
+            random(-shakeAmount,shakeAmount));
+
+  drawSky();
+  drawFog();
+  drawSideSpeakers();
+  drawSideScreens();
+  drawStageStructure();
+  drawLEDWall(micLevel);
+  drawBottomLEDWall(micLevel);
+  drawLaserHeads();
+  drawCO2Jets();
+  drawDJ();
+  drawDJBooth();
+  drawCrowd(micLevel);
+
+  pop();
+
+  drawHUD();
+
+  if(dropTimer>0) dropTimer--;
+}
+
+/* ================= SKY ================= */
+
+function drawSky(){
+  if(skyMode===1){ background(5,15,40); return; }
+  if(skyMode===2){ background(255,120,40); return; }
+
+  skyTime+=0.001;
+  let mix=sin(skyTime)*0.5+0.5;
+  background(
+    lerp(255,20,mix),
+    lerp(140,20,mix),
+    lerp(90,60,mix)
+  );
+}
+
+/* ================= FOG ================= */
+
+function drawFog(){
+  fogOffset+=1;
+  noStroke();
+  for(let i=0;i<6;i++){
+    fill(255,40);
+    ellipse((fogOffset+i*300)%width,670+i*10,450,180);
+  }
+}
+
+/* ================= SPEAKERS ================= */
+
+function drawSideSpeakers(){
+  for(let side=0;side<2;side++){
+    let baseX=(side===0)?60:1240;
+    fill(25);
+    rect(baseX,260,100,520,12);
+    for(let i=0;i<4;i++){
+      let y=310+i*110;
+      fill(10); ellipse(baseX+50,y,70,70);
+      fill(40); ellipse(baseX+50,y,50,50);
+      fill(80); ellipse(baseX+50,y,25,25);
+    }
+    fill(120);
+    rect(baseX+30,270,40,20,4);
+  }
+}
+
+/* ================= SIDE SCREENS ================= */
+
+function drawSideScreens(){
+  let pixelSize=14;
+  for(let side=0;side<2;side++){
+    let x=(side===0)?190:1010;
+    let y=340;
+    let w=200;
+    let h=280;
+    fill(15);
+    rect(x,y,w,h,12);
+    for(let i=0;i<w;i+=pixelSize){
+      for(let j=0;j<h;j+=pixelSize){
+        let r=150+100*sin((i+frameCount*2)*0.05);
+        let g=100+100*sin((j+frameCount*2)*0.05);
+        let b=200+55*sin(frameCount*0.1);
+        fill(r,g,b);
+        rect(x+10+i,y+10+j,pixelSize,pixelSize);
+      }
+    }
+  }
+}
+
+/* ================= LED WALL ================= */
+
+function drawLEDWall(level){
+  fill(10);
+  rect(360,340,680,240,12);
+  let c=ledColor.color();
+  for(let x=380;x<1020;x+=32){
+    for(let y=360;y<560;y+=32){
+      if(strobeActive && frameCount%1===0){
+        fill(255);
+      } else {
+        fill(red(c)*level*5,green(c)*level*5,blue(c)*level*5);
+      }
+      rect(x,y,26,26,4);
+    }
+  }
+}
+
+function drawBottomLEDWall(level){
+  let c=ledColor.color();
+  for(let x=170;x<1230;x+=32){
+    for(let y=620;y<820;y+=32){
+      if(strobeActive && frameCount%1===0){
+        fill(255);
+      } else {
+        fill(red(c)*level*5,green(c)*level*5,blue(c)*level*5);
+      }
+      rect(x,y,26,26,4);
+    }
+  }
+}
+
+/* ================= DJ ================= */
+
+function drawDJ(){
+  let bob=sin(frameCount*0.3)*6;
+  djY=540+bob;
+
+  push();
+  translate(djX,djY);
+  scale(0.65);
+  translate(-djX,-djY);
+
+  fill(10);
+  rect(djX-50,djY,100,120,20);
+
+  stroke(10);
+  strokeWeight(12);
+
+  if(djHandsUp){
+    line(djX-50,djY+20,djX-90,djY-120);
+    line(djX+50,djY+20,djX+90,djY-120);
+  } else {
+    line(djX-50,djY+20,djX-90,djY+80);
+    line(djX+50,djY+20,djX+90,djY+80);
+  }
+
+  noStroke();
+  fill(110,75,60);
+  rect(djX-15,djY-20,30,30,10);
+  ellipse(djX,djY-55,70,80);
+
+  pop();
+}
+
+function drawDJBooth(){
+  fill(255,0,0);
+  rect(djX-140,570,280,60,12);
+}
+
+/* ================= STAGE ================= */
+
+function drawStageStructure(){
+  fill(15);
+  rect(150,620,1100,220);
+  fill(100);
+  triangle(250,340,1150,340,700,260);
+  fill(160);
+  triangle(250,340,1150,340,700,240);
+}
+
+/* ================= LASERS ================= */
+
+function drawLaserHeads(){
+  if(!lasersActive)return;
+  let c=laserColor.color();
+  stroke(c);
+  strokeWeight(4);
+  for(let i=0;i<7;i++){
+    let baseX=420+i*120;
+    push();
+    translate(baseX,320);
+    rotate(sin(frameCount*laserSpeedSlider.value()+i)*0.8);
+    line(0,0,-200,600);
+    line(0,0,200,600);
+    pop();
+  }
+  noStroke();
+}
+
+/* ================= CO2 ================= */
+
+function drawCO2Jets(){
+  if(!co2Active) return;
+  let positions = [350,550,850,1050];
+  for(let i=0;i<positions.length;i++){
+    let x = positions[i];
+    for(let j=0;j<9;j++){
+      fill(255,230-j*15);
+      ellipse(
+        x + random(-8,8),
+        600 - j*28 + random(-4,4),
+        110 - j*6,
+        90 - j*5
+      );
+    }
+  }
+}
+
+/* ================= CROWD ================= */
+
+function drawCrowd(level){
+  fill(0);
+  rect(0,820,width,100);
+  fill(255);
+  for(let i=0;i<width;i+=40){
+    rect(i,820-abs(sin(frameCount*0.1+i)*level*40),20,60);
+  }
+}
+
+/* ================= CONTROLS ================= */
+
+function keyPressed(){
+  if(key==='l'||key==='L')lasersActive=!lasersActive;
+  if(key==='s'||key==='S')strobeActive=!strobeActive;
+  if(key==='c'||key==='C')co2Active=!co2Active;
+  if(key==='h'||key==='H')djHandsUp=!djHandsUp;
+  if(key==='1')skyMode=1;
+  if(key==='2')skyMode=2;
+  if(key==='3')skyMode=0;
+  if(key==='b'||key==='B'){
+    dropTimer=250;
+    lasersActive=true;
+    strobeActive=true;
+    co2Active=true;
+  }
+  if(key==='x'||key==='X'){
+    lasersActive=false;
+    strobeActive=false;
+    co2Active=false;
+    dropTimer=0;
+  }
+}
+
+/* ================= HUD ================= */
+
+function drawHUD(){
+  fill(0,200);
+  rect(20,20,340,200,12);
+  fill(255);
+  textSize(14);
+  text("L - Toggle Lasers",40,50);
+  text("S - LED Strobe (Brighter)",40,70);
+  text("C - Toggle CO2",40,90);
+  text("H - DJ Hands Up",40,110);
+  text("1 - Blue/Black Sky",40,130);
+  text("2 - Orange Sky",40,150);
+  text("3 - Default Sky",40,170);
+  text("B - Beat Drop",40,190);
+}
+
+</script>
+</body>
+</html>
